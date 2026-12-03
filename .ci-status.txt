@@ -1,4 +1,0 @@
-curl_exit=0 size=469348
-b69f32e73c9b3d7c9ce04ea1f2520561  gugu-v8.4.5.apk
-gh_exit=0
-https://github.com/jgiosh1/gugu-no-ad/releases/tag/v8.4.5
