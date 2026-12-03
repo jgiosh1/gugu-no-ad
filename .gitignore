@@ -1,0 +1,6 @@
+build/
+out/
+*.apk
+*.zip
+.DS_Store
+local.properties
