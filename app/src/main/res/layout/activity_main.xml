@@ -1,0 +1,449 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/pageScroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_page"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingLeft="18dp"
+        android:paddingTop="22dp"
+        android:paddingRight="18dp"
+        android:paddingBottom="24dp">
+
+        <!-- 品牌行：主题色方块 + 标题 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvLogo"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/bg_primary"
+                android:elevation="4dp"
+                android:gravity="center"
+                android:text="果"
+                android:textColor="#FFFFFF"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <com.tapstudio.tapa11y.StrokeTextView
+                android:id="@+id/tvTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="13dp"
+                android:letterSpacing="0.05"
+                android:text="果果无广"
+                android:textColor="@color/brand"
+                android:textSize="30sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_chip"
+            android:paddingLeft="12dp"
+            android:paddingTop="5dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="5dp"
+            android:text="红果短剧 · 广告页自动上滑"
+            android:textColor="@color/brand_deep"
+            android:textSize="11.5sp" />
+
+        <!-- 状态大卡 -->
+        <LinearLayout
+            android:id="@+id/cardHero"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_hero"
+            android:elevation="8dp"
+            android:outlineProvider="background"
+            android:orientation="vertical"
+            android:paddingLeft="18dp"
+            android:paddingTop="16dp"
+            android:paddingRight="18dp"
+            android:paddingBottom="16dp">
+
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="7dp"
+                android:text="正在检测…"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- 主操作 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnStartSvc"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:insetLeft="0dp"
+                android:insetRight="0dp"
+                android:background="@drawable/bg_primary"
+                android:elevation="6dp"
+                android:stateListAnimator="@null"
+                android:text="手动启动服务"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnFloat"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:insetLeft="0dp"
+                android:insetRight="0dp"
+                android:background="@drawable/bg_secondary"
+                android:elevation="3dp"
+                android:stateListAnimator="@null"
+                android:text="显示悬浮窗"
+                android:textAllCaps="false"
+                android:textColor="@color/title_bold"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 启动果果 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnLaunchRed"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:insetLeft="0dp"
+                android:insetRight="0dp"
+                android:background="@drawable/bg_primary"
+                android:elevation="6dp"
+                android:stateListAnimator="@null"
+                android:text="启动果果"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnShizuku"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1.4"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:insetLeft="0dp"
+                android:insetRight="0dp"
+                android:background="@drawable/bg_secondary"
+                android:elevation="3dp"
+                android:stateListAnimator="@null"
+                android:text="Shizuku 授权"
+                android:textAllCaps="false"
+                android:textColor="@color/title_bold"
+                android:textSize="13.5sp" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnOpenSettings"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:insetLeft="0dp"
+                android:insetRight="0dp"
+                android:background="@drawable/bg_secondary"
+                android:elevation="3dp"
+                android:stateListAnimator="@null"
+                android:text="无障碍设置"
+                android:textAllCaps="false"
+                android:textColor="@color/title_bold"
+                android:textSize="12.5sp" />
+
+            <Button
+                android:id="@+id/btnOverlayPerm"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="9dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:insetLeft="0dp"
+                android:insetRight="0dp"
+                android:background="@drawable/bg_secondary"
+                android:elevation="3dp"
+                android:stateListAnimator="@null"
+                android:text="悬浮窗权限"
+                android:textAllCaps="false"
+                android:textColor="@color/title_bold"
+                android:textSize="12.5sp" />
+
+            <Button
+                android:id="@+id/btnDiag"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="9dp"
+                android:layout_weight="1"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:insetLeft="0dp"
+                android:insetRight="0dp"
+                android:background="@drawable/bg_secondary"
+                android:elevation="3dp"
+                android:stateListAnimator="@null"
+                android:text="运行自检"
+                android:textAllCaps="false"
+                android:textColor="@color/title_bold"
+                android:textSize="12.5sp" />
+        </LinearLayout>
+
+        <!-- 主题换肤 -->
+        <Button
+            android:id="@+id/btnTheme"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="12dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:background="@drawable/bg_secondary"
+            android:elevation="3dp"
+            android:stateListAnimator="@null"
+            android:text="主题 · 浅蓝"
+            android:textAllCaps="false"
+            android:textColor="@color/title_bold"
+            android:textSize="13sp" />
+
+        
+        <!-- 添加到桌面 -->
+        <Button
+            android:id="@+id/btnShortcut"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:background="@drawable/bg_secondary"
+            android:elevation="3dp"
+            android:stateListAnimator="@null"
+            android:text="添加到桌面"
+            android:textAllCaps="false"
+            android:textColor="@color/title_bold"
+            android:textSize="13sp" />
+
+        <!-- 运行日志 -->
+        <LinearLayout
+            android:id="@+id/cardLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_card"
+            android:elevation="3dp"
+            android:outlineProvider="background"
+            android:orientation="vertical"
+            android:paddingLeft="14dp"
+            android:paddingTop="12dp"
+            android:paddingRight="14dp"
+            android:paddingBottom="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvLogTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="运行日志"
+                    android:textColor="@color/title_bold"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvLogCopy"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:padding="8dp"
+                    android:text="复制"
+                    android:textColor="@color/chip_text"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvLogClear"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:padding="8dp"
+                    android:text="清空"
+                    android:textColor="@color/hint"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnLogToggle"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="10dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:insetLeft="0dp"
+                android:insetRight="0dp"
+                android:background="@drawable/bg_secondary"
+                android:stateListAnimator="@null"
+                android:text="展开运行日志"
+                android:textAllCaps="false"
+                android:textColor="@color/chip_text"
+                android:textSize="12.5sp" />
+
+            <ScrollView
+                android:id="@+id/scrollLog"
+                android:layout_width="match_parent"
+                android:layout_height="260dp"
+                android:layout_marginTop="8dp"
+                android:fadeScrollbars="false"
+                android:scrollbars="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/tvLog"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:lineSpacingExtra="2.5dp"
+                    android:text=""
+                    android:textColor="@color/card_text"
+                    android:textSize="10sp" />
+            </ScrollView>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text=""
+            android:textColor="@color/hint"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
+        <!-- ===== 以下是保留但隐藏的旧控件（代码入口不变） ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <Button
+                android:id="@+id/btnScanText"
+                android:layout_width="match_parent"
+                android:layout_height="80dp"
+                android:text="识别屏幕" />
+
+            <Button
+                android:id="@+id/btnBattery"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="电池白名单" />
+
+            <Button
+                android:id="@+id/btnScan"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="扫描控件" />
+
+            <Button
+                android:id="@+id/btnCopy"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="复制日志" />
+
+            <Button
+                android:id="@+id/btnClear"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="清空显示" />
+
+            <Button
+                android:id="@+id/btnClearAll"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="清空全部日志" />
+
+            <Button
+                android:id="@+id/btnAdb"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="复制 adb 授权命令" />
+
+            <Button
+                android:id="@+id/btnHeal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="自愈守护" />
+
+            <Button
+                android:id="@+id/btnAutoTest"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="测试：识别后上滑" />
+
+            <Button
+                android:id="@+id/btnAutoMode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="自动循环" />
+
+            <Button
+                android:id="@+id/btnKeywords"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="自定义关键字" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

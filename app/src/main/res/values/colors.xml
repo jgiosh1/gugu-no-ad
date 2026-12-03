@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="title_bold">#16326B</color>
+    <color name="brand">#3E7BF0</color>
+    <color name="brand_deep">#1B3B8F</color>
+    <color name="chip_text">#2F6BD8</color>
+    <color name="hint">#7A8FB8</color>
+    <color name="card_text">#33456B</color>
+    <color name="page_bg">#F7FBFF</color>
+    <color name="bar_bg">#E9F2FF</color>
+    <color name="title_stroke">#FFFFFFFF</color>
+    <color name="title_grad_top">#FF8FC0FF</color>
+    <color name="title_grad_bottom">#FF2E66DA</color>
+</resources>

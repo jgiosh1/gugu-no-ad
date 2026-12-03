@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    这个文件决定了服务的能力。模拟点击必须 canPerformGestures="true"，
+    否则 dispatchGesture() 永远返回 false —— 这也是"开了无障碍但点不动"最常见的原因。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeAllMask"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds|flagIncludeNotImportantViews"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/service_desc"
+    android:notificationTimeout="50"
+    android:settingsActivity="com.tapstudio.tapa11y.MainActivity" />

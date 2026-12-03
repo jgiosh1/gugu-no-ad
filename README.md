@@ -1,0 +1,165 @@
+# 果果无广 · 源码说明（v8.4.2 / versionCode 84）
+
+纯无障碍 Android 工具：识别红果短剧的广告页并自动上滑一次，把用户带回正片。不截屏、不 OCR、不联网、不注入、不改目标应用。
+
+- 包名：`com.tapstudio.tapa11y`
+- 最低系统：Android 7.0（API 24），targetSdk 34
+- 界面语言：简体中文；已适配跟随系统深色模式 + 6 套主题皮肤
+
+---
+
+## 一、判定逻辑（核心只有一条）
+
+```
+读得到「第N集」类文字  →  正片，不动
+读不到               →  广告，上滑一次
+```
+
+细化规则（`AutoPilot.java`）：
+
+| 参数 | 值 | 含义 |
+|---|---|---|
+| `TICK_MS` | 1000 | 轮询间隔 |
+| `CONFIRM_TICKS` | 2 | 连续两次读不到才判广告 |
+| `ARM_TICKS` | 2 | 回到正片需连续两次读到才重置 |
+| `ACTION_COOLDOWN` | 1000 | 两次上滑最小间隔 |
+| `MAX_SWIPE_PER_AD` | 3 | 单个广告最多滑 3 次，防误判连滑 |
+
+上滑手势：`x = 屏宽/2`，从 `0.60H` 到 `0.22H`，时长 300ms。
+
+优化点：走 `onAccessibilityEvent` 事件驱动（TYPE_WINDOW_STATE_CHANGED / CONTENT_CHANGED），屏幕内容一变就立即判定，静止时退回 1 秒心跳；用户手指按住屏幕或系统手势进行中时让位，不抢手势；熄屏自动暂停。
+
+---
+
+## 二、构建（不需要 Gradle / Android Studio）
+
+```bash
+cd TapA11y
+./build.sh            # 产物：TapA11y-debug.apk
+```
+
+脚本是手工链路：`aapt2 compile` → `aapt2 link` → `javac(JDK17)` → `d8` → 塞 `classes.dex` 进 zip → `zipalign` → `apksigner`（`debug.keystore`，密码 `android`，alias `androiddebugkey`）。
+
+依赖路径在 `build.sh` 顶部可改：
+`/home/user/android-sdk/build-tools/34.0.0/`、`platforms/android-34/android.jar`、`/home/user/android-dev/jdk17/bin/javac`。
+
+改版本号要同时改两处：`app/src/main/AndroidManifest.xml` 的 `versionCode/versionName`，以及 `build.sh` 里的 `--version-code/--version-name`（以 manifest 为准，脚本参数仅作占位）。
+
+---
+
+## 三、目录结构与类职责
+
+```
+app/
+├── libs/                      Shizuku 4 个 jar（aidl/api/provider/shared）
+└── src/main/
+    ├── AndroidManifest.xml    服务声明、Shizuku provider、versionCode
+    ├── res/xml/accessibility_service_config.xml   无障碍能力声明
+    ├── res/layout/activity_main.xml               主界面
+    ├── res/values/、values-night/                 颜色与样式（浅色 / 深色）
+    └── java/com/tapstudio/tapa11y/
+        ├── MainActivity.java     主界面：状态卡、按钮、日志、主题入口、Shizuku 授权
+        ├── ClickService.java     无障碍服务本体：生命周期、事件分发、手势 API
+        ├── AutoPilot.java        判定与上滑调度（第N集判定、去抖、让位、次数上限）
+        ├── TextScanner.java      遍历节点树取文字与可点区域
+        ├── PlayerProbe.java      播放器探测（viewId + 文字双依据）
+        ├── FloatingPanel.java    悬浮窗：圆点 / 展开卡、运行统计、跟随主题
+        ├── Skin.java             主题中枢：6 套配色、控件上色、换肤弹窗
+        ├── RunState.java         运行标记：ever_ok / boot_flag / pending / reconnecting
+        ├── A11yLauncher.java     无障碍页分级跳转（已下载服务页→详情页→列表→设置首页）
+        ├── StrokeTextView.java   描边 + 渐变标题控件
+        ├── ShizukuGrant.java     Shizuku 授权流程（newProcess 方案）
+        ├── ShizukuShell.java     Shizuku shell 通道
+        ├── SelfHeal.java         强开权限（WRITE_SECURE_SETTINGS）读写判断
+        ├── HealReceiver.java     开机 / 包变化后拉起守护
+        ├── RevokeWatch.java      授权被撤销的现场取证（屏幕 / 锁屏 / 省电 / 前台）
+        ├── DailyCounters.java    今日判定次数、上滑次数，按自然日归零
+        ├── LogBus.java           日志总线：内存环形缓冲 + 落盘 + Logcat
+        ├── Diag.java             运行自检：逐项检查并产出分级结论
+        ├── Caps.java             API 24~34 手势能力兼容层
+        ├── UsageStats.java       今日运行时长统计
+        └── LaunchProxyActivity.java  跳转红果的中转页（绕过后台启动限制）
+```
+
+---
+
+## 四、主题系统（v8.3 起）
+
+`Skin.java` 用 `T` 数据类 + 28 个 int 颜色值描述一套皮肤，顺序固定：
+
+```
+page(3) / hero(top,bottom,stroke,text) / primary(top,bottom,stroke,text)
+/ secondary(bg,stroke,text) / card(bg,stroke,bodyText,hint)
+/ brand,brandDeep / title(stroke,top,bottom) / chip(bg,stroke,text)
+/ barBg / lightBars
+```
+
+六套：`blue` 浅蓝（默认）、`pink` 樱花粉、`gold` 香槟金、`white` 月光白、`paper` 宣纸黄、`ink` 松烟墨。
+
+- 选择存 `SharedPreferences`：`gugu_skin` / `skin_id`
+- `Skin.applyMain(Activity)` 运行时逐控件覆盖背景与文字色（不走 XML `@color`），切换即时生效、不重建 Activity
+- `Skin.showPicker(Activity)` 是代码构建的 6 行色点列表
+- 切换后调 `FloatingPanel.get(a).reskin()`，按当前展开状态 hide→show 重建悬浮窗
+- `lightBars` 用于深色页面（香槟金）把状态栏图标翻成浅色
+
+标题是 `StrokeTextView`：先按 `STROKE` 画一遍描边层，再叠渐变填充层，描边宽度以 dp 计（当前 1.1dp），渐变按 View 高度做竖向 `LinearGradient`。
+
+---
+
+## 五、运行状态与快捷方式
+
+`RunState` 里四个标记决定"现在该干什么"：
+
+| 标记 | 置真时机 | 用途 |
+|---|---|---|
+| `ever_ok` | 服务第一次 `onServiceConnected` | 这台机器开过 |
+| `boot_flag` | 收到 `BOOT_COMPLETED` | 本次开机还没开过 |
+| `pending_enable` | 点「无障碍设置」前 | 回来时确认是否开成功 |
+| `reconnecting` | 快捷方式判定掉线时（内存） | 文案显示「重连中」 |
+
+桌面快捷方式走 `LaunchProxyActivity` → `MainActivity(EXTRA_AUTO_RED)`，三条分支：
+
+1. 服务在 → 1 秒进红果，0.5 秒后挂悬浮窗
+2. 开过但掉线（`ever_ok && !boot_flag`）→ 显示重连中 → `SelfHeal.heal()` → 0.8 秒进红果
+3. 本次开机没开过 → 停在首页，0.3 秒后提示
+
+直接点 App 图标不会自动进红果，只有从无障碍设置页开完开关回跳（`from_a11y`）才进。
+
+## 六、悬浮窗为什么不用悬浮窗权限
+
+服务连上时走 `TYPE_ACCESSIBILITY_OVERLAY`（服务自己的窗口层，系统不查悬浮窗权限）；没有服务时才退回 `TYPE_APPLICATION_OVERLAY`。服务被解绑时调 `resetOnServiceGone()` 拆窗，避免留下点不动的僵尸圆点；`show()` 里还会检查 `isAttachedToWindow()`，发现窗口已被系统摘掉就重建。
+
+## 七、Shizuku 授权
+
+- provider authorities：`com.tapstudio.tapa11y.shizuku`
+- 走 `newProcess` 方案拉起 Shizuku 进程，成功后才发 `requestPermission`
+- 已知坑：binder 未就绪时 `requestPermission` 会被静默丢弃，首次安装需先打开 Shizuku 再用；部分机型需切后台再回来才弹授权框
+
+---
+
+## 八、版本线
+
+| 版本 | code | 内容 |
+|---|---|---|
+| 8.4.2 | 84 | 运行日志默认收起，新增「展开运行日志」按钮 |
+| 8.4.1 | 83 | 修掉权限实测每秒触发一次（结果缓存 60 秒） |
+| 8.4.0 | 82 | 接入运行规则：快捷方式三分支、ever_ok/boot_flag、30 秒巡检、重连文案 |
+| 8.3.8 | 81 | 无障碍开完自动回跳 App 再进红果 |
+| 8.3.7 | 80 | 悬浮窗改用无障碍叠加层（免权限）、无障碍分级跳转、桌面快捷方式 |
+| 8.3.6 | 79 | 修长按倍速被误判成广告 |
+| 8.3.5 | 78 | 隐藏状态卡里的「判定：读得到第N集…」说明行 |
+| 8.3.4 | 77 | 标题改品牌行（主题色方块 + 30sp 细描边标题） |
+| 8.3.3 | 76 | 新增主题按钮、6 套配色、悬浮窗跟随主题 |
+| 8.3.2 | 75 | 跟随系统深色模式 |
+| 8.3.1 | 74 | Shizuku 首次授权无响应修复 |
+| 8.3 | 73 | 移除耗电统计卡 |
+| 9.x | — | 通用跳过所有 App 开屏广告（已整块删除，仅留历史包） |
+
+---
+
+## 九、已知限制
+
+- 只能读控件文字，视频画面里烧死的字幕 / Canvas 绘制文字读不到
+- 无障碍服务可能被 ROM 策略性关闭，需在 i管家 / 电池白名单里放行
+- 安卓 13+ 侧载应用需在应用信息里开「允许受限设置」，否则开关点不动
+- 云主机无 adb，界面效果只能靠真机截图验证

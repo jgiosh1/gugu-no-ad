@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">果果无广</string>
+    <string name="service_label">果果无广 · 红果去广告</string>
+    <string name="service_desc">识别红果短剧广告页并自动上滑跳过。开启后会在应用内显示运行日志。</string>
+    <string name="shortcut_label">果果无广</string>
+</resources>
