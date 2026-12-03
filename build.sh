@@ -21,8 +21,8 @@ echo "== 2/6 aapt2 link =="
   --java "$OUT/gen" \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 76 \
-  --version-name 8.3.3 \
+  --version-code 87 \
+  --version-name 8.4.5 \
   "$OUT/compiled/res.zip"
 
 echo "== 3/6 javac =="

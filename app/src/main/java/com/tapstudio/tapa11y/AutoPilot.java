@@ -1,6 +1,7 @@
 package com.tapstudio.tapa11y;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.os.Handler;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -299,7 +300,8 @@ public final class AutoPilot {
             LogBus.i("===== 结构判定测试（单轮）=====");
             LogBus.i("第 1 步 目标包名: " + pkg + " / 页面: " + cls);
             LogBus.i("第 2 步 " + p.summary());
-            LogBus.i("第 3 步 结论: " + (p.isPlayback() ? "读到“第N集”，这是正片 → 不动作"
+            LogBus.i("第 3 步 结论: " + (isLandscape(s) ? "横屏全屏，按正片处理 → 不动作"
+                    : p.isPlayback() ? "读到“第N集”或备案号，这是正片 → 不动作"
                     : "读不到“第N集”，这屏是广告 → 上滑一次"));
             LogBus.i("第 4 步 当前累计: " + stats());
             LogBus.i("===== 测试结束 =====");
@@ -313,6 +315,22 @@ public final class AutoPilot {
             wasPlayback = false;
             missStreak = 0;
             swipeInAd = 0;
+            return;
+        }
+
+        // 0) 横屏保护（v8.4.3）：横屏全屏播放时红果把标题层全部收掉，
+        //    无障碍树里一条文字都没有（实测 3168x1440 只有 1 个全屏节点），
+        //    照旧判就会把好好的正片当广告滑走。横屏一律按正片处理，不动作。
+        if (isLandscape(s)) {
+            if (!wasPlayback) {
+                LogBus.i("[自动] 横屏全屏播放（树里读不到集数），按正片处理，暂不判定。本屏: " + p.summary());
+            } else if (round % 60 == 1) {
+                LogBus.i("[自动] 横屏播放中，不动作。本屏: " + p.summary());
+            }
+            wasPlayback = true;
+            missStreak = 0;
+            playbackStreak++;
+            if (swipeInAd > 0 && playbackStreak >= ARM_TICKS) swipeInAd = 0;
             return;
         }
 
@@ -401,5 +419,22 @@ public final class AutoPilot {
             if (pkg.equals(p) || pkg.startsWith(p + ".")) return true;
         }
         return false;
+    }
+
+    /** 当前是不是横屏：横屏全屏播放时无障碍树没有文字，不能当广告判 */
+    private static boolean isLandscape(ClickService s) {
+        // 首选窗口类名：红果横屏用的是独立的 ShortSeriesLandActivity，
+        // Configuration 在服务里要晚一拍才更新（实测差 1~2 秒），那一拍足够误滑一次
+        try {
+            String cls = s.currentWindowClass();
+            if (cls != null && cls.contains("Land")) return true;
+        } catch (Throwable ignore) {
+        }
+        try {
+            return s.getResources().getConfiguration().orientation
+                    == Configuration.ORIENTATION_LANDSCAPE;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 }
