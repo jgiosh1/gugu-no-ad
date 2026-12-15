@@ -49,6 +49,8 @@ public final class FloatingPanel {
     private TextView tvStatus;
     private TextView tvStats;
     private TextView btnPause;
+    /** 识别屏幕按钮：手动抓当前节点树进日志 */
+    private TextView btnDump;
     private TextView tvDotMark;
 
     private boolean attached;
@@ -421,6 +423,60 @@ public final class FloatingPanel {
             }
         });
         box.addView(btnPause, bLp);
+
+        // 识别屏幕：把当前这一屏的完整节点树打进日志（横屏没有文字，靠结构对比找广告特征）
+        btnDump = new TextView(ctx);
+        btnDump.setText("识别屏幕");
+        btnDump.setTextColor(sk.brandDeep);
+        btnDump.setTextSize(11.5f);
+        btnDump.setGravity(Gravity.CENTER);
+        btnDump.setBackground(roundBg(sk.chipBg, 14, sk.cardStroke));
+        btnDump.setPadding(0, dp(7), 0, dp(7));
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        dLp.topMargin = dp(7);
+        btnDump.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                btnDump.setText("已写入日志");
+                main.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        btnDump.setText("识别屏幕");
+                    }
+                }, 1600L);
+                try {
+                    // 单击：只打一行可见节点指纹，方便复制对比
+                    PlayerProbe.fingerprint("手动");
+                } catch (Throwable t) {
+                    LogBus.w("识别屏幕失败：" + t);
+                }
+                main.removeCallbacks(idleCollapse);
+                main.postDelayed(idleCollapse, IDLE_MS);
+            }
+        });
+        // 长按：出完整节点树，排障时才用（日志会很长）
+        btnDump.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                btnDump.setText("完整树已写入");
+                main.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        btnDump.setText("识别屏幕");
+                    }
+                }, 1600L);
+                try {
+                    PlayerProbe.dumpAll("完整树");
+                } catch (Throwable t) {
+                    LogBus.w("完整树失败：" + t);
+                }
+                main.removeCallbacks(idleCollapse);
+                main.postDelayed(idleCollapse, IDLE_MS);
+                return true;
+            }
+        });
+        box.addView(btnDump, dLp);
 
         // 拖动卡片
         final float[] down = new float[2];

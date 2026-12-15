@@ -372,6 +372,59 @@
             android:textSize="11sp"
             android:visibility="gone" />
 
+        <!-- ===== 关于：版本 / 作者 / 开源地址 / 隐私说明 ===== -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_secondary"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="关于"
+                android:textColor="@color/title_bold"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvAboutVersion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="版本 9.0.0（900）"
+                android:textColor="@color/card_text"
+                android:textSize="11.5sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="作者：个人开发者 · jgiosh1"
+                android:textColor="@color/card_text"
+                android:textSize="11.5sp" />
+
+            <TextView
+                android:id="@+id/tvAboutRepo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:autoLink="web"
+                android:text="开源地址：github.com/jgiosh1/gugu-no-ad（点此复制）"
+                android:textColor="@color/chip_text"
+                android:textSize="11.5sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="源码公开，可自行查看、编译、修改。本应用全程离线运行，不联网、不统计、不收集任何数据，只在本机读取无障碍节点做判定。"
+                android:textColor="@color/hint"
+                android:textSize="11sp" />
+        </LinearLayout>
+
         <!-- ===== 以下是保留但隐藏的旧控件（代码入口不变） ===== -->
         <LinearLayout
             android:layout_width="match_parent"

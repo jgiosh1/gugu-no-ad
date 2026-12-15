@@ -56,6 +56,9 @@ public class MainActivity extends Activity implements LogBus.Listener {
     private boolean autoFlowStarted = false;
     private boolean autoGrantTried = false;
     private boolean autoJumped = false;
+    /** 用户点开日志面板：说明在排障，不要把他弹进红果 */
+    private boolean logExpanded = false;
+    private static final String REPO_URL = "https://github.com/jgiosh1/gugu-no-ad";
     /** 这一次是从无障碍设置页回来的：回来就直接进红果，平时打开 App 不打扰 */
     private boolean fromA11y = false;
     /** 运行日志默认收起，点按钮才展开 */
@@ -82,6 +85,7 @@ public class MainActivity extends Activity implements LogBus.Listener {
         tvSummary = (TextView) findViewById(R.id.tvSummary);
         tvLog = (TextView) findViewById(R.id.tvLog);
         scrollLog = (ScrollView) findViewById(R.id.scrollLog);
+        setupAbout();
 
         // 日志默认收起：少一屏噪音，需要排障时再点开
         btnLogToggle = (Button) findViewById(R.id.btnLogToggle);
@@ -90,6 +94,7 @@ public class MainActivity extends Activity implements LogBus.Listener {
             btnLogToggle.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    logExpanded = scrollLog != null && scrollLog.getVisibility() != View.VISIBLE;
                     toggleLog();
                 }
             });
@@ -818,6 +823,46 @@ public class MainActivity extends Activity implements LogBus.Listener {
         return false;
     }
 
+
+    /** 关于：版本号取真实安装包信息，开源地址点一下复制 */
+    private void setupAbout() {
+        TextView tvVer = (TextView) findViewById(R.id.tvAboutVersion);
+        TextView tvRepo = (TextView) findViewById(R.id.tvAboutRepo);
+        if (tvVer != null) {
+            String ver = "?";
+            long code = 0;
+            try {
+                if (Build.VERSION.SDK_INT >= 28) {
+                    android.content.pm.PackageInfo pi = getPackageManager()
+                            .getPackageInfo(getPackageName(), 0);
+                    ver = pi.versionName;
+                    code = pi.getLongVersionCode();
+                } else {
+                    android.content.pm.PackageInfo pi = getPackageManager()
+                            .getPackageInfo(getPackageName(), 0);
+                    ver = pi.versionName;
+                    code = pi.versionCode;
+                }
+            } catch (Throwable ignore) {
+            }
+            tvVer.setText("版本 " + ver + "（" + code + "）");
+        }
+        if (tvRepo != null) {
+            tvRepo.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    copyText(REPO_URL);
+                    Toast.makeText(MainActivity.this, "开源地址已复制：" + REPO_URL, Toast.LENGTH_LONG).show();
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL)));
+                    } catch (Throwable ignore) {
+                        // 没装浏览器就只复制，不影响使用
+                    }
+                }
+            });
+        }
+    }
+
     /** 一步一步推进，条件满足就跳红果 */
     private void step() {
         if (autoJumped) return;
@@ -892,6 +937,26 @@ public class MainActivity extends Activity implements LogBus.Listener {
             autoA11yPageOpened = true;
             LogBus.i("[自动] 打开无障碍设置页，请手动开启果果无广");
             openA11ySettings();
+            return;
+        }
+
+        // ⑤ 三项其实都齐了（比如从无障碍设置页手动返回、或从桌面重进），
+        //    以前这里要求 from_a11y 标记，标记丢了就永远卡在“条件还没齐”。
+        //    现在只要三项真的都满足就直接进红果；用户手动展开日志时取消这次跳转。
+        if (perm && a11y && overlay) {
+            if (logExpanded) {
+                LogBus.i("[自动] 三项已就绪，但你正在看日志，留在本页不跳转");
+                return;
+            }
+            autoJumped = true;
+            fromA11y = true;
+            LogBus.i("[自动] 三项已就绪（无需从开关页返回），1 秒后进入红果短剧");
+            main.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    launchRed();
+                }
+            }, 1000L);
             return;
         }
 

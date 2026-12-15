@@ -65,8 +65,12 @@ public final class AutoPilot {
     private static boolean armed = false;
     /** 本轮广告是否已经滑过（滑过就不再动） */
     private static int swipeInAd = 0;
-    /** 每次广告最多连滑几次（应对连着两条广告） */
-    private static final int MAX_SWIPE_PER_AD = 3;
+    /** 每次广告最多连滑几次（还有 6 秒倒计时这类长广告，要多滑几轮才走完） */
+    private static final int MAX_SWIPE_PER_AD = 6;
+    /** 横屏既读不到集数也读不到备案号时，静默多少秒才第一次判广告（横屏正片只有备案号一个指纹，给足容错） */
+    private static final int LAND_SILENT_TICKS = 8;
+    /** 横屏已经滑过一次后，静默多少秒就允许再滑（连续广告要跟上节奏） */
+    private static final int LAND_SILENT_AFTER_SWIPE = 3;
     /** 用户手指在屏幕上时暂停自动上滑 */
     private static volatile long userTouchUntil = 0L;
     /** 手指正按着（长按倍速会按好几秒，必须整段压制） */
@@ -74,6 +78,8 @@ public final class AutoPilot {
     private static volatile long touchStartAt = 0L;
     /** 按住超过这个时长还没收到抬手指事件，视为事件丢了，自动放开 */
     private static final long TOUCH_STUCK_MS = 30_000L;
+    /** 横屏下连续多少轮没有正片指纹 */
+    private static int landSilent = 0;
     /** 最近一次看到倍速提示的时间：长按加速时"第N集"会消失，不能当广告 */
     private static volatile long lastSpeedAt = 0L;
     /** 倍速提示消失后的冷静期，等播放器 UI 恢复 */
@@ -318,24 +324,62 @@ public final class AutoPilot {
             return;
         }
 
-        // 0) 横屏保护（v8.4.3）：横屏全屏播放时红果把标题层全部收掉，
-        //    无障碍树里一条文字都没有（实测 3168x1440 只有 1 个全屏节点），
-        //    照旧判就会把好好的正片当广告滑走。横屏一律按正片处理，不动作。
-        if (isLandscape(s)) {
-            if (!wasPlayback) {
-                LogBus.i("[自动] 横屏全屏播放（树里读不到集数），按正片处理，暂不判定。本屏: " + p.summary());
-            } else if (round % 60 == 1) {
-                LogBus.i("[自动] 横屏播放中，不动作。本屏: " + p.summary());
+        // 0) 横屏（v8.5.1 按结构判）
+        //    横屏播放页是 RecyclerView 里竖排的整屏页，无障碍树里一条文字都没有（实测 文字=0），
+        //    所以文字判据在横屏全部失效。真机抓到的指纹：
+        //      正片：页面容器 #dzx → #i3y，可见 SurfaceView 1920x1080，可见可点节点 0 个
+        //      广告：页面容器 #i5s → #ayh，直播间播放器 ttlive 608x1080，多一个可点 ImageView#gh4
+        //    按这个判，不再靠“静默几秒”这种猜法。
+        boolean land = isLandscape(s);
+        boolean certainAd = false;
+
+        if (land) {
+            boolean landPlayback = p.playLayout || p.bigSurface;
+            boolean landAd = p.adLayout || p.livePlayer;
+
+            if (p.episodeText || p.speedHint || (landPlayback && !landAd)) {
+                if (!wasPlayback) {
+                    LogBus.i("[自动] 横屏正片（" + p.summary() + "），待命");
+                } else if (round % 60 == 1) {
+                    LogBus.i("[自动] 横屏正片播放中，不动作。本屏: " + p.summary());
+                }
+                wasPlayback = true;
+                missStreak = 0;
+                landSilent = 0;
+                playbackStreak++;
+                if (swipeInAd > 0 && playbackStreak >= ARM_TICKS) {
+                    swipeInAd = 0;
+                    LogBus.i("[自动] 横屏回到正片，解锁");
+                }
+                return;
             }
-            wasPlayback = true;
-            missStreak = 0;
-            playbackStreak++;
-            if (swipeInAd > 0 && playbackStreak >= ARM_TICKS) swipeInAd = 0;
-            return;
+
+            if (!landAd && !p.hasAdSignal() && !p.hasWeb) {
+                // 结构既不像正片也不像已知的广告版式：保守不动，只在结构变化时留一条指纹
+                String fp = clsOf(s) + " | " + p.nodeCount + "|" + p.visibleClicks + "|" + p.structure;
+                if (!fp.equals(lastLandFp)) {
+                    lastLandFp = fp;
+                    LogBus.i("[横屏指纹] 未知版式 节点=" + p.nodeCount + " 可见可点="
+                            + p.visibleClicks + " 结构=" + p.structure);
+                }
+                landSilent++;
+                missStreak = 0;
+                return;
+            }
+
+            certainAd = true;
+            String why = p.adLayout ? "命中广告版式 #i5s/#ayh"
+                    : p.livePlayer ? "命中直播间播放器"
+                    : p.hasAdSignal() ? "命中倒计时/广告位"
+                    : "命中 WebView";
+            LogBus.i("[自动] 横屏判广告（" + why + "）。本屏: " + p.summary());
         }
 
         // 1) 正片播放页：不动作；连续稳定几轮才解除广告锁定，避免广告页里“第N集”闪一下就被当成回到正片
-        if (p.isPlayback()) {
+        //    备案号单独不能判正片——实测广告页也会挂「（番茄）微短剧备字…」，
+        //    所以只在“读到备案号且没有任何广告信号”时才算正片兜底。
+        boolean licensePlayback = p.licenseText && !p.hasAdSignal() && !p.episodeHidden;
+        if (p.isPlayback() || licensePlayback) {
             if (!wasPlayback) {
                 LogBus.i("[自动] 播放页正常（" + p.summary() + "），待命中");
             } else if (round % 30 == 1) {
@@ -343,6 +387,7 @@ public final class AutoPilot {
             }
             wasPlayback = true;
             missStreak = 0;
+            landSilent = 0;
             playbackStreak++;
             if (swipeInAd > 0 && playbackStreak >= ARM_TICKS) {
                 swipeInAd = 0;
@@ -364,8 +409,9 @@ public final class AutoPilot {
         // 3) 播放页里读不到"第N集"：就是广告，不需要先见过正片也能判
         playbackStreak = 0;
 
-        // 3) 从"稳定播放"变成"没有播放器标志"：连续确认两次再动手
-        missStreak++;
+        // 3) 读不到“第N集”：广告。有倒计时角标或落地页 CTA 时不再等第二次确认，直接动手
+        boolean strongAd = certainAd || p.hasAdSignal();
+        missStreak = strongAd ? CONFIRM_TICKS : missStreak + 1;
         if (missStreak < CONFIRM_TICKS) {
             LogBus.i("[自动] 读不到“第N集”（第 " + missStreak + "/" + CONFIRM_TICKS
                     + " 次），再确认一次。本屏: " + p.summary());
@@ -381,13 +427,15 @@ public final class AutoPilot {
         }
 
         long now = System.currentTimeMillis();
-        long cooldown = swipeInAd == 0 ? ACTION_COOLDOWN : 3000L;
+        // 连播广告要跟得上：第一次用常规冷却，后续 2.2 秒就允许再滑
+        long cooldown = swipeInAd == 0 ? ACTION_COOLDOWN : 2_200L;
         if (now - lastActionAt < cooldown) return;
         lastActionAt = now;
         swipeInAd++;
         if (swipeInAd == 1) hitCount++;
         armed = false;
         missStreak = 0;
+        landSilent = 0;
         swipeCount++;
         ClickService cs0 = ClickService.get();
         if (cs0 != null) {
@@ -422,6 +470,17 @@ public final class AutoPilot {
     }
 
     /** 当前是不是横屏：横屏全屏播放时无障碍树没有文字，不能当广告判 */
+    private static String clsOf(ClickService s) {
+        try {
+            String c = s.currentWindowClass();
+            return c == null ? "?" : c.substring(c.lastIndexOf('.') + 1);
+        } catch (Throwable t) {
+            return "?";
+        }
+    }
+
+    private static String lastLandFp = "";
+
     private static boolean isLandscape(ClickService s) {
         // 首选窗口类名：红果横屏用的是独立的 ShortSeriesLandActivity，
         // Configuration 在服务里要晚一拍才更新（实测差 1~2 秒），那一拍足够误滑一次

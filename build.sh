@@ -21,16 +21,20 @@ echo "== 2/6 aapt2 link =="
   --java "$OUT/gen" \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 87 \
-  --version-name 8.4.5 \
+  --version-code 900 \
+  --version-name 9.0.0 \
   "$OUT/compiled/res.zip"
 
 echo "== 3/6 javac =="
 JAVAC=javac
 [ -x /home/user/android-dev/jdk17/bin/javac ] && JAVAC=/home/user/android-dev/jdk17/bin/javac
 find "$PROJ/app/src/main/java" "$OUT/gen" -name "*.java" > "$OUT/sources.txt"
-"$JAVAC" -encoding UTF-8 -source 8 -target 8 -nowarn \
-  -cp "$AJAR:$PROJ/app/libs/shizuku-api.jar:$PROJ/app/libs/shizuku-provider.jar:$PROJ/app/libs/shizuku-aidl.jar:$PROJ/app/libs/shizuku-shared.jar" -d "$OUT/classes" @"$OUT/sources.txt" 2>&1 | grep -v "bootstrap class path" || true
+if ! "$JAVAC" -encoding UTF-8 -source 8 -target 8 -nowarn \
+  -cp "$AJAR:$PROJ/app/libs/shizuku-api.jar:$PROJ/app/libs/shizuku-provider.jar:$PROJ/app/libs/shizuku-aidl.jar:$PROJ/app/libs/shizuku-shared.jar" -d "$OUT/classes" @"$OUT/sources.txt" > "$OUT/javac.log" 2>&1; then
+  grep -v "bootstrap class path" "$OUT/javac.log" >&2
+  echo "javac 编译失败，已中止" >&2
+  exit 1
+fi
 
 echo "== 4/6 d8 =="
 find "$OUT/classes" -name "*.class" > "$OUT/classes.txt"
