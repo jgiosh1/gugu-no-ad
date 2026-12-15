@@ -1,4 +1,3 @@
-# 触发标记：2026-12-15 13:30 重新发布 v9.0.0
 name: publish
 on:
   push:
@@ -11,15 +10,41 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Probe + fetch
+        run: |
+          set +e
+          : > .ci-status.txt
+          fetch() {
+            url="$1"; out="$2"
+            for opt in "" "--insecure" "--http1.1" "--tlsv1.2" "--ipv4" "--insecure --tlsv1.2 --http1.1"; do
+              rm -f "$out"
+              if curl -fsSL $opt --retry 2 --connect-timeout 20 -o "$out" "$url"; then
+                echo "OK [$opt] $(basename $out) $(stat -c%s $out)" >> .ci-status.txt
+                return 0
+              fi
+              echo "FAIL curl $? [$opt] $(basename $out)" >> .ci-status.txt
+            done
+            if wget -q --no-check-certificate --timeout=20 -O "$out" "$url"; then
+              echo "OK [wget] $(basename $out) $(stat -c%s $out)" >> .ci-status.txt
+              return 0
+            fi
+            echo "FAIL wget $(basename $out)" >> .ci-status.txt
+            return 1
+          }
+          fetch "https://aka.doubaocdn.com/s/jTMFykf3D2" src.zip
+          fetch "https://aka.doubaocdn.com/s/VCk6I9CCFV" gugu-v9.0.0.apk
+          ls -l src.zip gugu-v9.0.0.apk 2>/dev/null >> .ci-status.txt
+          md5sum gugu-v9.0.0.apk >> .ci-status.txt 2>/dev/null
       - name: Import source v9.0.0
         run: |
           set -e
-          curl -fL --retry 3 -o src.zip "https://aka.doubaocdn.com/s/jTMFykf3D2"
+          test -s src.zip
           unzip -q src.zip -d _tmp
           cp -r _tmp/TapA11y/. .
           rm -rf _tmp src.zip
-          rm -f TapA11y-debug.apk.idsig del.log dl.log rel.log .ci-status.txt
-          ls -la
+          rm -f TapA11y-debug.apk.idsig del.log dl.log rel.log
+          echo "import OK" >> .ci-status.txt
+          ls -la | head -20 >> .ci-status.txt
       - name: Release notes
         run: |
           cat > notes.md <<'NOTES'
@@ -56,22 +81,23 @@ jobs:
           NOTES
           sed -i 's/^          //' notes.md
       - name: Create release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set +e
-          curl -fL --retry 3 -o gugu-v9.0.0.apk "https://aka.doubaocdn.com/s/VCk6I9CCFV" > dl.log 2>&1
-          echo "curl_exit=$? size=$(stat -c%s gugu-v9.0.0.apk 2>/dev/null)" > .ci-status.txt
-          md5sum gugu-v9.0.0.apk >> .ci-status.txt
-          gh release delete v9.0.0 --yes --repo "$GITHUB_REPOSITORY" > del.log 2>&1
-          gh release create v9.0.0 gugu-v9.0.0.apk --repo "$GITHUB_REPOSITORY" --title "果果无广 v9.0.0" --notes-file notes.md > rel.log 2>&1
-          echo "gh_exit=$?" >> .ci-status.txt
-          tail -30 rel.log >> .ci-status.txt
+          if [ -s gugu-v9.0.0.apk ]; then
+            export GH_TOKEN="${{ secrets.GITHUB_TOKEN }}"
+            gh release delete v9.0.0 --yes --repo "$GITHUB_REPOSITORY" > del.log 2>&1
+            gh release create v9.0.0 gugu-v9.0.0.apk --repo "$GITHUB_REPOSITORY" --title "果果无广 v9.0.0" --notes-file notes.md > rel.log 2>&1
+            echo "release_exit=$?" >> .ci-status.txt
+            tail -20 rel.log >> .ci-status.txt
+          else
+            echo "release_skipped=no_apk" >> .ci-status.txt
+          fi
       - name: Commit result
         if: always()
         run: |
           git config user.name "gugu-bot"
           git config user.email "bot@users.noreply.github.com"
+          rm -f gugu-v9.0.0.apk rel.log del.log
           git add -A
           git commit -m "发布 v9.0.0 源码与安装包 [skip ci]" || echo nothing
           git push || echo push_failed
