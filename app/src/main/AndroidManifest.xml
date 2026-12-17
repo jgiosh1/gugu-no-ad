@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.tapstudio.tapa11y"
-    android:versionCode="900"
-    android:versionName="9.0.0">
+    android:versionCode="950"
+    android:versionName="9.5.0">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
 
@@ -17,6 +17,10 @@
     <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
     <!-- 快捷方式里要查询红果的图标与启动入口 -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- 通知栏常驻（前台服务通知）：让系统别冻结进程，用户也能一眼看到它在运行 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Shizuku 通信 -->
     <uses-permission android:name="moe.shizuku.manager.permission.API" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
@@ -72,9 +76,13 @@
         <service
             android:name=".ClickService"
             android:exported="true"
+            android:foregroundServiceType="specialUse"
             android:isAccessibilityTool="true"
             android:label="@string/service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="无障碍广告自动跳过守护服务：保持判定循环常驻运行" />
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>

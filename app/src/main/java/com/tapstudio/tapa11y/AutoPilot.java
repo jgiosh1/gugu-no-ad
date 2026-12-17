@@ -212,7 +212,10 @@ public final class AutoPilot {
         armed = false;
         swipeInAd = 0;
         ClickService cs = ClickService.get();
-        if (cs != null) setWantOn(cs, true);
+        if (cs != null) {
+            setWantOn(cs, true);
+            ServiceNotif.refresh(cs);
+        }
         LogBus.i("自动循环已启动：红果进入广告页就上滑一次，回到正片不动（判据：屏幕上真的看不到“第N集”即广告）");
         H.removeCallbacks(LOOP);
         H.postDelayed(LOOP, 800);
@@ -221,7 +224,10 @@ public final class AutoPilot {
     public static void stop() {
         if (running) LogBus.i("自动循环已停止（" + stats() + "）");
         ClickService cs = ClickService.get();
-        if (cs != null) setWantOn(cs, false);
+        if (cs != null) {
+            setWantOn(cs, false);
+            ServiceNotif.refresh(cs);
+        }
         running = false;
         mode = MODE_OFF;
         round = 0;
@@ -240,11 +246,22 @@ public final class AutoPilot {
 
     // ===================== 主循环 =====================
 
+    /** 上一轮 tick 的墙上时间：用来发现进程被系统冻结过 */
+    private static long lastTickWall = 0;
+
     private static void tick(boolean test) {
         ClickService s = ClickService.get();
         if (s == null) {
             LogBus.e("[自动] 无障碍服务未连接，无法执行");
             return;
+        }
+        if (!test) {
+            long nowW = System.currentTimeMillis();
+            if (lastTickWall > 0 && nowW - lastTickWall > 8_000L) {
+                LogBus.w("[自动] 循环停顿了 " + ((nowW - lastTickWall) / 1000)
+                        + " 秒（疑似被系统冻结），现已恢复；如频繁出现请给本应用开『后台高耗电』");
+            }
+            lastTickWall = nowW;
         }
         if (!test) {
             // 熄屏不折腾
@@ -263,6 +280,9 @@ public final class AutoPilot {
             if (nowTouch < userTouchUntil) return;
         }
         String pkg = s.currentPackage();
+        if (!test && pkg != null && round % 180 == 0) {
+            LogBus.i("[心跳] 运行中 · 第 " + round + " 轮 · 前台 " + pkg + " · 已滑 " + swipeCount + " 次");
+        }
         if (pkg == null) {
             if (test) LogBus.w("[自动] 拿不到当前窗口（可能是锁屏或系统敏感界面）");
             return;
@@ -335,7 +355,9 @@ public final class AutoPilot {
 
         if (land) {
             boolean landPlayback = p.playLayout || p.bigSurface;
-            boolean landAd = p.adLayout || p.livePlayer;
+            // 广告版式库：用户在广告页点过「识别屏幕」收录的结构，下次遇到同样结构直接当广告
+            boolean learnedAd = !landPlayback && LearnedAds.match(s, p.adSig) != null;
+            boolean landAd = p.adLayout || p.livePlayer || p.adLabel || p.smallSurface || learnedAd;
 
             if (p.episodeText || p.speedHint || (landPlayback && !landAd)) {
                 if (!wasPlayback) {
@@ -360,7 +382,8 @@ public final class AutoPilot {
                 if (!fp.equals(lastLandFp)) {
                     lastLandFp = fp;
                     LogBus.i("[横屏指纹] 未知版式 节点=" + p.nodeCount + " 可见可点="
-                            + p.visibleClicks + " 结构=" + p.structure);
+                            + p.visibleClicks + " 结构=" + p.structure + " 签名=" + p.adSig);
+                    LogBus.i("[提示] 如果这一屏是广告，点悬浮窗「识别屏幕」即可收进广告版式库，下次自动跳过");
                 }
                 landSilent++;
                 missStreak = 0;
@@ -368,8 +391,11 @@ public final class AutoPilot {
             }
 
             certainAd = true;
-            String why = p.adLayout ? "命中广告版式 #i5s/#ayh"
+            String why = p.adLayout ? "命中广告版式 #i5s/#ayh/#dqs"
                     : p.livePlayer ? "命中直播间播放器"
+                    : p.adLabel ? "命中「广告」角标"
+                    : p.smallSurface ? "命中 608 小画面（竖屏素材嵌在横屏广告里）"
+                    : learnedAd ? "命中已收录的广告版式（广告库）"
                     : p.hasAdSignal() ? "命中倒计时/广告位"
                     : "命中 WebView";
             LogBus.i("[自动] 横屏判广告（" + why + "）。本屏: " + p.summary());
@@ -409,8 +435,20 @@ public final class AutoPilot {
         // 3) 播放页里读不到"第N集"：就是广告，不需要先见过正片也能判
         playbackStreak = 0;
 
+        // 广告版式库（竖屏也认）：收录时已排除正片，这里再兜一层正片判据
+        LearnedAds.Entry learned = LearnedAds.matchEntry(s, p.adSig);
+        boolean learnedAdV = learned != null && !p.isPlayback() && !licensePlayback;
+        if (learnedAdV) {
+            LogBus.i("[自动] 竖屏判广告（命中已收录版式「" + learned.note + "」）。本屏: " + p.summary());
+        } else if (learned == null && p.adSig != null && !p.adSig.isEmpty()
+                && !p.adSig.equals(lastPortraitSig)) {
+            lastPortraitSig = p.adSig;
+            LogBus.i("[竖屏指纹] 没命中已知版式 签名=" + p.adSig + " 本屏: " + p.summary());
+            LogBus.i("[提示] 如果这一屏是广告，点悬浮窗「识别屏幕」即可收进广告版式库，下次自动跳过");
+        }
+
         // 3) 读不到“第N集”：广告。有倒计时角标或落地页 CTA 时不再等第二次确认，直接动手
-        boolean strongAd = certainAd || p.hasAdSignal();
+        boolean strongAd = certainAd || p.hasAdSignal() || learnedAdV;
         missStreak = strongAd ? CONFIRM_TICKS : missStreak + 1;
         if (missStreak < CONFIRM_TICKS) {
             LogBus.i("[自动] 读不到“第N集”（第 " + missStreak + "/" + CONFIRM_TICKS
@@ -449,6 +487,7 @@ public final class AutoPilot {
             LogBus.i("[自动] 广告页这一屏读到的文字: " + p.firstTexts);
         }
         s.swipeUp();
+        ServiceNotif.refresh(s);
         toast("已触发上滑");
     }
 
@@ -480,6 +519,7 @@ public final class AutoPilot {
     }
 
     private static String lastLandFp = "";
+    private static String lastPortraitSig = "";
 
     private static boolean isLandscape(ClickService s) {
         // 首选窗口类名：红果横屏用的是独立的 ShortSeriesLandActivity，

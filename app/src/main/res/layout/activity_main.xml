@@ -374,6 +374,7 @@
 
         <!-- ===== 关于：版本 / 作者 / 开源地址 / 隐私说明 ===== -->
         <LinearLayout
+            android:id="@+id/cardAbout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
@@ -382,6 +383,7 @@
             android:padding="14dp">
 
             <TextView
+                android:id="@+id/tvAboutTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="关于"
@@ -394,11 +396,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="版本 9.0.0（900）"
+                android:text="版本 9.5.0（950）"
                 android:textColor="@color/card_text"
                 android:textSize="11.5sp" />
 
             <TextView
+                android:id="@+id/tvAboutAuthor"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
@@ -411,18 +414,71 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:autoLink="web"
-                android:text="开源地址：github.com/jgiosh1/gugu-no-ad（点此复制）"
+                android:text="开源地址：github.com/jgiosh1/gugu-no-ad（点一下复制，长按打开）"
                 android:textColor="@color/chip_text"
                 android:textSize="11.5sp" />
 
             <TextView
+                android:id="@+id/tvAboutPrivacy"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="源码公开，可自行查看、编译、修改。本应用全程离线运行，不联网、不统计、不收集任何数据，只在本机读取无障碍节点做判定。"
                 android:textColor="@color/hint"
                 android:textSize="11sp" />
+
+        </LinearLayout>
+
+        <!-- ===== 广告版式库：收录过的横屏广告版式，可改备注、可删除 ===== -->
+        <LinearLayout
+            android:id="@+id/cardLearned"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_secondary"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvLearnedTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="广告版式库"
+                    android:textColor="@color/title_bold"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvLearnedCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0 种"
+                    android:textColor="@color/hint"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvLearnedTip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="遇到没认出的广告时（竖屏横屏都行），在那个广告页点悬浮窗「识别屏幕」，就会多一条。点备注可修改，点删除可移除。"
+                android:textColor="@color/hint"
+                android:textSize="11sp" />
+
+            <LinearLayout
+                android:id="@+id/llLearnedRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
         </LinearLayout>
 
         <!-- ===== 以下是保留但隐藏的旧控件（代码入口不变） ===== -->

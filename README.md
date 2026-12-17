@@ -1,4 +1,4 @@
-# 果果无广 · 源码说明（v9.5.0 / versionCode 950）
+# 果果无广 · 源码说明（v9.0.0 / versionCode 900）
 
 纯无障碍 Android 工具：识别红果短剧的广告页并自动上滑一次，把用户带回正片。不截屏、不 OCR、不联网、不注入、不改目标应用。
 
@@ -26,27 +26,6 @@
 
 两套版式都不像时保守放过，只记一条指纹日志，宁可漏跳也不误划。
 
-### 广告版式库（v9.2.0 起）
-
-红果会不断换新的广告版式，写死的判据永远慢半拍，所以判广告改成了"可以自己攒的库"：
-
-- 遇到没认出的广告页，在那个页面点悬浮窗「识别屏幕」，这一屏的结构特征就收进库（`LearnedAds.java`，存 `SharedPreferences` 的 `gugu_learned_ads`）
-- 下次遇到同样结构，日志写「命中已收录的广告版式（广告库）」，直接上滑
-- 主界面「广告版式库」卡片列出全部条目：内置 5 种 + 自收录 N 种；自收录的可改备注、可删除
-- 横屏竖屏都支持收录与判定
-- 收录时拒绝正片：出现「第N集」、倍速、备案号、大画面的一律不收
-- 签名只记结构性特征（可见 ≥400x400 节点的 id + 画面类节点尺寸），不记广告主文案；版式 id 换了也能靠尺寸认出来（特征 ≥3 项时命中 2 项且 ≥60% 算命中）
-
-内置的 5 种（写在 `LearnedAds.BUILTIN`，跟版本走、不能删）：
-
-| # | 版式 | 判据 |
-|---|---|---|
-| 1 | 直播带货版式 | 容器 `#i5s` / `#ayh` + 播放器 `ttlive_player_render_view` |
-| 2 | 竖屏素材版式 | 容器 `#dqs` + `608x1080` 小画面（竖屏素材嵌在横屏里） |
-| 3 | 「广告」角标版式 | 屏幕出现「广告」小角标（≤6 字、以「广告」开头） |
-| 4 | 落地页版式 | 页面出现 WebView |
-| 5 | 倒计时 / 广告位 | 读到 6s 倒计时或「立即下载 / 了解更多」类按钮 |
-
 细化规则（`AutoPilot.java`）：
 
 | 参数 | 值 | 含义 |
@@ -63,8 +42,7 @@
 
 | 保护 | 判据 | 原因 |
 |---|---|---|
-| 横屏按结构判 | 见上表：`#i3y`/`#dzx` 或 1920 宽 SurfaceView = 正片；`#i5s`/`#ayh`/`#dqs`、直播播放器、608 小画面、「广告」角标 = 广告 | 横屏树里没有任何文字，只能靠版式 id 区分 |
-| 广告库排在正片之后 | 正片判据（第N集/倍速/备案号/横屏正片容器）先 return，命中广告库也要过这关 | 收录误伤时也不会把正片划走 |
+| 横屏按结构判 | 见上表：`#i3y`/`#dzx` 或 1920 宽 SurfaceView = 正片；`#i5s`/`#ayh` 或 608 宽直播播放器 = 广告 | 横屏树里没有任何文字，只能靠版式 id 区分 |
 | 可见性用 bounds 兜底 | `isVisibleToUser()` 说不可见时，再看节点屏幕坐标，宽高都 >0 才算“被盖住” | Android 17 / OriginOS 上 `isVisibleToUser()` 对真实可见的 TextView 也返回 false，只用它会把「第N集」判成被盖住 |
 | 只读当前窗口 | 节点 `getWindowId()` 必须等于根节点 | vivo 会把状态栏（时间/电量）挂进这棵树，混进来污染判定 |
 
@@ -105,9 +83,7 @@ app/
         ├── ClickService.java     无障碍服务本体：生命周期、事件分发、手势 API
         ├── AutoPilot.java        判定与上滑调度（第N集判定、去抖、让位、次数上限）
         ├── TextScanner.java      遍历节点树取文字与可点区域
-        ├── PlayerProbe.java      播放器探测（viewId + 文字双依据、横屏版式、结构签名）
-        ├── LearnedAds.java       广告版式库：收录 / 备注 / 删除 / 匹配（内置 5 种 + 自收录）
-        ├── ServiceNotif.java     通知栏常驻前台服务（v9.1.0）
+        ├── PlayerProbe.java      播放器探测（viewId + 文字双依据）
         ├── FloatingPanel.java    悬浮窗：圆点 / 展开卡、运行统计、跟随主题
         ├── Skin.java             主题中枢：6 套配色、控件上色、换肤弹窗
         ├── RunState.java         运行标记：ever_ok / boot_flag / pending / reconnecting
@@ -143,7 +119,7 @@ page(3) / hero(top,bottom,stroke,text) / primary(top,bottom,stroke,text)
 
 - 选择存 `SharedPreferences`：`gugu_skin` / `skin_id`
 - `Skin.applyMain(Activity)` 运行时逐控件覆盖背景与文字色（不走 XML `@color`），切换即时生效、不重建 Activity
-- `Skin.showPicker(Activity)` 是代码构建的 6 行色点列表；换肤后 `applyMain` 会调 `MainActivity.refreshLearned()` 重建广告库卡片，配色一起跟着变
+- `Skin.showPicker(Activity)` 是代码构建的 6 行色点列表
 - 切换后调 `FloatingPanel.get(a).reskin()`，按当前展开状态 hide→show 重建悬浮窗
 - `lightBars` 用于深色页面（香槟金）把状态栏图标翻成浅色
 
@@ -186,14 +162,6 @@ page(3) / hero(top,bottom,stroke,text) / primary(top,bottom,stroke,text)
 
 | 版本 | code | 内容 |
 |---|---|---|
-| 9.5.0 | 950 | 广告版式库支持竖屏收录与判定；签名加媒体类尺寸；宽松匹配 |
-| 9.4.1 | 941 | 库卡片列出内置 5 种版式 |
-| 9.4.0 | 940 | 新增「广告版式库」卡片：逐条列出、可备注、可删除、跟随主题 |
-| 9.3.0 | 930 | 「识别屏幕」收录当前版式进广告库（先只支持横屏） |
-| 9.2.0 | 920 | 识别新版横屏广告：`#dqs` 容器 / 608 小画面 / 「广告」角标 |
-| 9.1.0 | 910 | 通知栏常驻前台服务；关于链接单击复制、长按打开 |
-| 9.0.1 | 901 | 关于卡片跟随 6 套主题换色 |
-| 9.0.0 | 900 | 重定版本号；发布源码与首个 Release |
 | 8.4.5 | 87 | 修横屏误判：横屏页无文字 → 按正片不判定；可见性改 bounds 兜底；只读当前窗口 |
 | 8.4.4 | 86 | 可见性 bounds 兜底 + windowId 过滤（修竖屏正片被滑走） |
 | 8.4.3 | 85 | 加横屏保护（vivo Android 17 实测：横屏树里 0 条文字） |
@@ -220,9 +188,10 @@ page(3) / hero(top,bottom,stroke,text) / primary(top,bottom,stroke,text)
 - 安卓 13+ 侧载应用需在应用信息里开「允许受限设置」，否则开关点不动
 - 云主机无 adb，界面效果只能靠真机截图验证
 
+
 ---
 
-## 十、版本号规则（v9.0.0 起）
+## 六、版本号规则（v9.0.0 起）
 
 以前从 8.3.x 一路修到 8.5.2，攒了九十多个 versionCode，看着很乱。现在定死三条：
 
@@ -231,13 +200,13 @@ page(3) / hero(top,bottom,stroke,text) / primary(top,bottom,stroke,text)
 - **versionCode = 主版本 ×100 + 次版本 ×10 + 修订**，`9.0.0` 就是 `900`，只增不减（否则无法覆盖安装）
 - 起新大版本号（`10.0.0`）只留给推倒重来的改动
 
-## 十一、隐私
+## 七、隐私
 
 - 全程离线，没有任何网络权限，不联网
 - 不统计、不打点、不上传；日志只写本机 `/Android/data/com.tapstudio.tapa11y/files/tapa11y.log`
 - 只读取无障碍节点结构做判定，不截屏、不 OCR、不模拟点击目标应用里的按钮
 
-## 十二、作者与许可
+## 八、作者与许可
 
 - 作者：个人开发者 · jgiosh1
 - 开源地址：https://github.com/jgiosh1/gugu-no-ad

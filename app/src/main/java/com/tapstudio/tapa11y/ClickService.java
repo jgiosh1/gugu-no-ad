@@ -55,6 +55,8 @@ public class ClickService extends AccessibilityService {
         instance = this;
         RunState.markConnected(this);
         RevokeWatch.onConnected();
+        // 挂前台常驻通知：把进程优先级提到最高，避免看剧 20 分钟后被系统冻结/回收
+        ServiceNotif.attach(this);
 
         // 服务每次重新绑定（ROM 周期性回收后再绑）都恢复自动跳过，否则循环会悄悄停掉
         if (AutoPilot.wantOn(this) && !AutoPilot.isRunning()) {
@@ -280,6 +282,7 @@ public class ClickService extends AccessibilityService {
                 + "开关仍为 1 → 只是服务被踢掉，多为后台限制");
 
         instance = null;
+        ServiceNotif.detach(this);
         // 无障碍层上的悬浮窗会随服务一起消失，状态必须复位，否则下次显示会多出一个僵尸点
         try {
             FloatingPanel.resetOnServiceGone();
@@ -295,6 +298,7 @@ public class ClickService extends AccessibilityService {
     public void onDestroy() {
         LogBus.w("ClickService.onDestroy() —— 服务销毁");
         instance = null;
+        ServiceNotif.detach(this);
         super.onDestroy();
     }
 

@@ -86,6 +86,15 @@ public class MainActivity extends Activity implements LogBus.Listener {
         tvLog = (TextView) findViewById(R.id.tvLog);
         scrollLog = (ScrollView) findViewById(R.id.scrollLog);
         setupAbout();
+        // Android 13+ 通知权限：没有它，通知栏常驻看不见（服务本身仍会跑）
+        try {
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 9101);
+            }
+        } catch (Throwable ignore) {
+        }
 
         // 日志默认收起：少一屏噪音，需要排障时再点开
         btnLogToggle = (Button) findViewById(R.id.btnLogToggle);
@@ -714,6 +723,8 @@ public class MainActivity extends Activity implements LogBus.Listener {
             scrollToBottom();
         }
         main.post(refresh);
+        if (ClickService.get() != null) ServiceNotif.refresh(this);
+        refreshLearned();
         // 刚从无障碍开关页回来：如果已经开了，直接告诉用户，不用他自己找状态
         android.content.SharedPreferences sp = getSharedPreferences("gugu", MODE_PRIVATE);
         if (sp.getBoolean("pending_enable", false)) {
@@ -847,20 +858,212 @@ public class MainActivity extends Activity implements LogBus.Listener {
             }
             tvVer.setText("版本 " + ver + "（" + code + "）");
         }
+        refreshLearned();
         if (tvRepo != null) {
+            // 以前 XML 里写了 autoLink="web"，系统自带的链接处理会先吃掉点击直接开浏览器，
+            // 我们的复制逻辑根本没机会执行。去掉 autoLink 后：单击只复制，长按才开浏览器。
             tvRepo.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     copyText(REPO_URL);
                     Toast.makeText(MainActivity.this, "开源地址已复制：" + REPO_URL, Toast.LENGTH_LONG).show();
+                    LogBus.i("[关于] 开源地址已复制到剪贴板");
+                }
+            });
+            tvRepo.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL)));
-                    } catch (Throwable ignore) {
-                        // 没装浏览器就只复制，不影响使用
+                    } catch (Throwable t) {
+                        Toast.makeText(MainActivity.this, "没有可用的浏览器，地址已在上一条提示里", Toast.LENGTH_SHORT).show();
                     }
+                    return true;
                 }
             });
         }
+    }
+
+    private int dp(float v) {
+        return Skin.dp(this, v);
+    }
+
+    /** 广告版式库：逐条列出，能改备注、能删除 */
+    void refreshLearned() {
+        View card = findViewById(R.id.cardLearned);
+        if (card != null) card.setBackground(Skin.cardBg(this, Skin.cur(this)));
+        Skin.T t = Skin.cur(this);
+        TextView tvCount = (TextView) findViewById(R.id.tvLearnedCount);
+        TextView tvTip = (TextView) findViewById(R.id.tvLearnedTip);
+        LinearLayout box = (LinearLayout) findViewById(R.id.llLearnedRows);
+        if (box == null || tvCount == null) return;
+        List<LearnedAds.Entry> items = LearnedAds.list(this);
+        tvCount.setText(items.size() == 0
+                ? "内置 " + LearnedAds.BUILTIN.length + " 种"
+                : "内置 " + LearnedAds.BUILTIN.length + " 种 + 自收录 " + items.size() + " 种");
+        if (tvTip != null) tvTip.setTextColor(t.hintColor);
+        box.removeAllViews();
+
+        // ① 先列内置版式：写在代码里的判据，跟着版本走，不能删
+        for (int i = 0; i < LearnedAds.BUILTIN.length; i++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.topMargin = dp(i == 0 ? 4 : 8);
+            row.setLayoutParams(rlp);
+
+            LinearLayout left = new LinearLayout(this);
+            left.setOrientation(LinearLayout.VERTICAL);
+            left.setLayoutParams(new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView name = new TextView(this);
+            name.setText("内置 " + (i + 1) + " · " + LearnedAds.BUILTIN[i][0]);
+            name.setTextColor(t.bodyText);
+            name.setTextSize(11.5f);
+            name.setSingleLine(true);
+            left.addView(name);
+
+            TextView desc = new TextView(this);
+            desc.setText(LearnedAds.BUILTIN[i][1]);
+            desc.setTextColor(t.hintColor);
+            desc.setTextSize(10.5f);
+            desc.setSingleLine(true);
+            desc.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            left.addView(desc);
+            row.addView(left);
+
+            TextView tag = new TextView(this);
+            tag.setText("内置");
+            tag.setTextColor(t.hintColor);
+            tag.setTextSize(10.5f);
+            tag.setGravity(android.view.Gravity.CENTER);
+            tag.setPadding(dp(10), dp(5), dp(10), dp(5));
+            row.addView(tag);
+
+            box.addView(row);
+        }
+
+        if (items.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("自收录：还没有。遇到上面 5 种都不认的新广告时，在那个广告页点悬浮窗「识别屏幕」即可收录。");
+            empty.setTextColor(t.hintColor);
+            empty.setTextSize(11f);
+            empty.setPadding(0, dp(8), 0, dp(2));
+            box.addView(empty);
+            return;
+        }
+        for (int i = 0; i < items.size(); i++) {
+            final LearnedAds.Entry e = items.get(i);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.topMargin = dp(i == 0 ? 4 : 8);
+            row.setLayoutParams(rlp);
+
+            LinearLayout left = new LinearLayout(this);
+            left.setOrientation(LinearLayout.VERTICAL);
+            left.setLayoutParams(new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView name = new TextView(this);
+            String note = e.note == null || e.note.isEmpty() ? "未备注" : e.note;
+            name.setText("自收录 " + (i + 1) + " · " + note);
+            name.setTextColor(t.bodyText);
+            name.setTextSize(11.5f);
+            name.setSingleLine(true);
+            left.addView(name);
+
+            TextView sig = new TextView(this);
+            sig.setText(LearnedAds.pretty(e.sig));
+            sig.setTextColor(t.hintColor);
+            sig.setTextSize(10.5f);
+            sig.setSingleLine(true);
+            sig.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            left.addView(sig);
+            row.addView(left);
+
+            TextView btnNote = new TextView(this);
+            btnNote.setText("备注");
+            btnNote.setTextColor(t.chipText);
+            btnNote.setTextSize(11f);
+            btnNote.setGravity(android.view.Gravity.CENTER);
+            btnNote.setPadding(dp(10), dp(5), dp(10), dp(5));
+            btnNote.setBackground(Skin.chipBg(this, t));
+            btnNote.setClickable(true);
+            btnNote.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    editNote(e.sig, e.note);
+                }
+            });
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            nlp.leftMargin = dp(6);
+            row.addView(btnNote, nlp);
+
+            TextView btnDel = new TextView(this);
+            btnDel.setText("删除");
+            btnDel.setTextColor(t.chipText);
+            btnDel.setTextSize(11f);
+            btnDel.setGravity(android.view.Gravity.CENTER);
+            btnDel.setPadding(dp(10), dp(5), dp(10), dp(5));
+            btnDel.setBackground(Skin.chipBg(this, t));
+            btnDel.setClickable(true);
+            btnDel.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    confirmDelete(e);
+                }
+            });
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            dlp.leftMargin = dp(6);
+            row.addView(btnDel, dlp);
+
+            box.addView(row);
+        }
+    }
+
+    private void editNote(final String sig, final String oldNote) {
+        final android.widget.EditText ed = new android.widget.EditText(this);
+        ed.setText(oldNote == null ? "" : oldNote);
+        ed.setHint("例如：三快竖屏小窗广告 / 直播间带货");
+        ed.setSingleLine(true);
+        int pad = dp(16);
+        ed.setPadding(pad, dp(8), pad, dp(8));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("给这个版式写个备注")
+                .setView(ed)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        LearnedAds.setNote(MainActivity.this, sig, ed.getText().toString().trim());
+                        refreshLearned();
+                        LogBus.i("[收录] 已更新备注：" + sig);
+                    }
+                }).show();
+    }
+
+    private void confirmDelete(final LearnedAds.Entry e) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("删除这一条版式")
+                .setMessage("删掉后，这种广告页会重新变回「未知版式」，不会自动上滑。确定删除吗？")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("删除", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        LearnedAds.remove(MainActivity.this, e.sig);
+                        refreshLearned();
+                        LogBus.i("[收录] 已删除版式：" + e.sig);
+                        Toast.makeText(MainActivity.this, "已删除", Toast.LENGTH_SHORT).show();
+                    }
+                }).show();
     }
 
     /** 一步一步推进，条件满足就跳红果 */

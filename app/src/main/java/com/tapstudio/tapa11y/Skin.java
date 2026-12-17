@@ -293,6 +293,21 @@ public final class Skin {
         tint(a, R.id.tvLogClear, t.hintColor);
         tint(a, R.id.tvLog, t.bodyText);
         tint(a, R.id.tvSummary, t.hintColor);
+
+        // 关于卡片：跟其它卡片一样随皮肤换色（以前是写死 XML 的蓝色）
+        View about = a.findViewById(R.id.cardAbout);
+        if (about != null) about.setBackground(cardBg(a, t));
+        tint(a, R.id.tvAboutTitle, t.brandDeep);
+        tint(a, R.id.tvAboutVersion, t.bodyText);
+        tint(a, R.id.tvAboutAuthor, t.bodyText);
+        tint(a, R.id.tvAboutRepo, t.chipText);
+        tint(a, R.id.tvAboutPrivacy, t.hintColor);
+
+        // 广告版式库卡片：跟着换色，行内的备注/删除小胶囊由 refreshLearned 自己取当前主题
+        tint(a, R.id.tvLearnedTitle, t.brandDeep);
+        tint(a, R.id.tvLearnedCount, t.hintColor);
+        tint(a, R.id.tvLearnedTip, t.hintColor);
+        if (a instanceof MainActivity) ((MainActivity) a).refreshLearned();
     }
 
     private static void tint(Activity a, int id, int color) {

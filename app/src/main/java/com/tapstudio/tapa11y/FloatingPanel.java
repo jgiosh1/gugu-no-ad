@@ -17,6 +17,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /**
  * 悬浮窗：
@@ -446,7 +447,9 @@ public final class FloatingPanel {
                     }
                 }, 1600L);
                 try {
-                    // 单击：只打一行可见节点指纹，方便复制对比
+                    // 单击：打一行可见节点指纹；若这一屏是没见过的横屏版式，顺手收进广告版式库
+                    String msg = PlayerProbe.learnCurrent(ctx);
+                    Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show();
                     PlayerProbe.fingerprint("手动");
                 } catch (Throwable t) {
                     LogBus.w("识别屏幕失败：" + t);

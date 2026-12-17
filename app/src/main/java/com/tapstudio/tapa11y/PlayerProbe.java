@@ -1,5 +1,6 @@
 package com.tapstudio.tapa11y;
 
+import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -7,6 +8,7 @@ import android.view.accessibility.AccessibilityWindowInfo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
@@ -87,7 +89,7 @@ public final class PlayerProbe {
         public boolean hasWeb;
         /** 结构指纹（类名+尺寸），横屏没有文字时靠它在日志里留下证据 */
         public String structure = "";
-        /** 横屏广告页的页面容器（实测 #i5s / #ayh） */
+        /** 横屏广告页的页面容器（实测 #i5s / #ayh，新版 #dqs） */
         public boolean adLayout;
         /** 横屏正片的页面容器（实测 #dzx / #i3y） */
         public boolean playLayout;
@@ -95,10 +97,22 @@ public final class PlayerProbe {
         public boolean bigSurface;
         /** 可见的直播间播放器（横屏广告是直播带货页） */
         public boolean livePlayer;
+        /** 屏幕上可见的「广告」角标文字（新版横屏广告右上角挂着） */
+        public boolean adLabel;
+        /** 可见的小尺寸 SurfaceView（608x1080 竖屏素材嵌在横屏广告里；正片是 1920x1080 全屏画面） */
+        public boolean smallSurface;
         /** 可见的可点节点数（正片 0，广告 1） */
         public int visibleClicks;
         /** 前几条文字，便于日志核对 */
         public String firstTexts = "";
+        /** 核心结构签名（可见大节点 id + 大画面尺寸），用于学习新广告版式 */
+        public String adSig = "";
+        /** 构建 adSig 用（包内可见） */
+        final TreeSet<String> sigSet = new TreeSet<>();
+
+        /** 跨页面通用的骨架 id，不参与签名，避免换容器层级就失效 */
+        private static final String[] COMMON_IDS = {
+                "action_bar_root", "content", "fragment_container", "mp", "hct", "fc3", "fi"};
 
         /** 有明确的广告特征（倒计时角标 / 落地页 CTA）：可以直接判广告，不用再等几百毫秒 */
     public boolean hasAdSignal() {
@@ -121,6 +135,8 @@ public final class PlayerProbe {
                     + " / 按钮 " + clicks
                     + (hasWeb ? " / WebView" : "")
                     + (adLayout ? " / 广告容器" : "")
+                    + (adLabel ? " / 广告标" : "")
+                    + (smallSurface ? " / 小画面" : "")
                     + (playLayout ? " / 正片容器" : "")
                     + (bigSurface ? " / 大画面" : "");
         }
@@ -147,6 +163,12 @@ public final class PlayerProbe {
             fp.append(shape.get(i));
         }
         r.structure = fp.length() > 240 ? fp.substring(0, 240) : fp.toString();
+        StringBuilder sg = new StringBuilder();
+        for (String t : r.sigSet) {
+            if (sg.length() > 0) sg.append('|');
+            sg.append(t);
+        }
+        r.adSig = sg.toString();
         r.textCount = texts.size();
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < texts.size() && i < 6; i++) {
@@ -193,12 +215,30 @@ public final class PlayerProbe {
         } catch (Throwable ignore) {
         }
         if (onScreen && vid != null) {
-            if ("i5s".equals(vid) || "ayh".equals(vid)) r.adLayout = true;
+            if ("i5s".equals(vid) || "ayh".equals(vid) || "dqs".equals(vid)) r.adLayout = true;
             if ("i3y".equals(vid) || "dzx".equals(vid)) r.playLayout = true;
             if ("ttlive_player_render_view".equals(vid)) r.livePlayer = true;
         }
-        if (onScreen && cn != null && cn.contains("SurfaceView") && bnd.width() >= 1000) {
-            r.bigSurface = true;
+        if (onScreen && cn != null && cn.contains("SurfaceView")) {
+            if (bnd.width() >= 1000) r.bigSurface = true;
+            else if (bnd.width() >= 400 && bnd.height() >= 400) r.smallSurface = true;
+        }
+        // 核心结构签名：只记"大块头"的 id 和画面尺寸，广告主名字/倒计时/进度圈这些会变的不记
+        if (onScreen && bnd.width() >= 400 && bnd.height() >= 400) {
+            if (vid != null) {
+                boolean common = false;
+                for (String c : Result.COMMON_IDS) if (c.equals(vid)) { common = true; break; }
+                if (!common) r.sigSet.add("id:" + vid);
+            }
+            if (cn != null) {
+                String simple = cn.substring(cn.lastIndexOf('.') + 1);
+                // 画面类节点：尺寸就是版式的"长相"，换广告素材时也不会变
+                if (simple.equals("SurfaceView") || simple.equals("TextureView")
+                        || simple.equals("ImageView") || simple.equals("WebView")
+                        || simple.equals("VideoView")) {
+                    r.sigSet.add(simple + bnd.width() + "x" + bnd.height());
+                }
+            }
         }
         if (onScreen) {
             try {
@@ -248,6 +288,8 @@ public final class PlayerProbe {
             String s = t.toString().trim();
             if (!s.isEmpty()) {
                 if (texts.size() < 40) texts.add(s);
+                // 横屏广告右上角的「广告」小角标：正片页面没有这个字
+                if (onScreen && !r.adLabel && s.startsWith("广告") && s.length() <= 6) r.adLabel = true;
                 if (!r.speedHint && isSpeedHint(s) && isVisibleToUser(n)) r.speedHint = true;
                 if (!r.licenseText && isVisibleToUser(n)) {
                     for (String w : LICENSE_WORDS) {
@@ -605,5 +647,51 @@ public final class PlayerProbe {
             }
             if (ch != null) fpWalk(ch, sig, stat, sw, sh);
         }
+    }
+
+    /**
+     * 悬浮窗「识别屏幕」触发：把当前这一屏的核心结构收录进广告版式库。
+     * 返回一句给用户看的短提示，同时写日志。
+     */
+    public static String learnCurrent(Context ctx) {
+        ClickService s = ClickService.get();
+        if (s == null) {
+            LogBus.w("[收录] 失败：无障碍服务未连接");
+            return "服务未连接";
+        }
+        if (ctx == null) ctx = s;
+        boolean land = false;
+        try {
+            land = s.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        } catch (Throwable ignore) {
+        }
+        String pkg = s.currentPackage();
+        if (!"com.phoenix.read".equals(pkg)) {
+            LogBus.i("[收录] 当前前台是 " + pkg + "，不是红果，不收录");
+            return "不是红果，未收录";
+        }
+        Result p = scan(s.getRootInActiveWindow());
+        boolean licenseOnly = p.licenseText && !p.hasAdSignal() && !p.episodeHidden;
+        if (p.episodeText || p.speedHint || p.playLayout || p.bigSurface || licenseOnly || p.isPlayback()) {
+            LogBus.w("[收录] 拒绝：这一屏是正片结构，收录了会误划。本屏: " + p.summary());
+            return "这屏像正片，不能收录";
+        }
+        if (p.adLayout || p.livePlayer || p.adLabel || p.smallSurface) {
+            LogBus.i("[收录] 这一屏本来就认得（" + p.summary() + "），不用收录");
+            return "这屏已经认得";
+        }
+        int sigN = p.adSig == null || p.adSig.isEmpty() ? 0 : p.adSig.split("\\|").length;
+        if (sigN < 2) {
+            LogBus.w("[收录] 签名特征太少（" + sigN + " 项），收录了容易误判，先不收录。签名=" + p.adSig);
+            return "结构特征太少，未收录";
+        }
+        if (LearnedAds.contains(ctx, p.adSig)) {
+            LogBus.i("[收录] 这个版式已经在广告库里了。签名=" + p.adSig);
+            return "库里已有这个版式";
+        }
+        LearnedAds.add(ctx, p.adSig, "手动收录");
+        int n = LearnedAds.size(ctx);
+        LogBus.i("[收录] 已收录新广告版式（" + (land ? "横屏" : "竖屏") + "，共 " + n + " 种）签名=" + p.adSig + " 本屏: " + p.summary());
+        return "已收录（共 " + n + " 种）";
     }
 }
