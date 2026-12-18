@@ -31,11 +31,11 @@ jobs:
             echo "FAIL wget $(basename $out)" >> .ci-status.txt
             return 1
           }
-          fetch "https://aka.doubaocdn.com/s/qRZSecB4ha" src.zip
-          fetch "https://aka.doubaocdn.com/s/GnC928RaZh" gugu-v9.5.0.apk
-          ls -l src.zip gugu-v9.5.0.apk 2>/dev/null >> .ci-status.txt
-          md5sum gugu-v9.5.0.apk >> .ci-status.txt 2>/dev/null
-      - name: Import source v9.5.0
+          fetch "https://aka.doubaocdn.com/s/lR70xbVdDP" src.zip
+          fetch "https://aka.doubaocdn.com/s/d7hRWinRy5" gugu-v9.7.0.apk
+          ls -l src.zip gugu-v9.7.0.apk 2>/dev/null >> .ci-status.txt
+          md5sum gugu-v9.7.0.apk >> .ci-status.txt 2>/dev/null
+      - name: Import source v9.7.0
         run: |
           set -e
           test -s src.zip
@@ -48,55 +48,37 @@ jobs:
       - name: Release notes
         run: |
           cat > notes.md <<'NOTES'
-          ## 果果无广 v9.5.0（versionCode 950）
+          ## 果果无广 v9.7.0（versionCode 970）
 
           纯无障碍 Android 工具：识别红果短剧播放中的广告页并自动上滑一次，把用户带回正片。不截屏、不 OCR、不注入、不联网、不收集数据。
 
-          ### 本版重点：广告版式库（横屏竖屏都能学）
+          ### 本版重点：新增「建议反馈」
+          - 主界面新增「建议反馈」卡片，反馈邮箱 `li2473198458@126.com`
+          - 点邮箱或「复制邮箱」→ 复制到剪贴板并提示
+          - 点「发邮件反馈」→ 调起系统邮件应用，主题和正文模板自动填好（机型 / 系统版本 / 问题描述）；没有邮件应用时自动复制邮箱
+          - 卡片与按钮跟随 6 套主题换色
 
-          红果会不断换新的广告版式，写死的判据永远慢半拍。所以这版把「判广告」变成可以自己攒的库：
-
-          - 遇到没认出的广告页，在那个页面点悬浮窗「识别屏幕」，这一屏的结构特征就收进库，下次遇到同样版式自动跳过
-          - 主界面「广告版式库」卡片能看到全部条目：**内置 5 种 + 自收录 N 种**
-          - 自收录的条目可以改备注（比如「三快小窗广告」）、可以删除
-          - 竖屏和横屏都支持收录与自动判定
-          - 收录时拒绝正片：出现「第N集」、倍速提示、备案号、大画面的一律不收
-          - 签名只记结构性特征（大节点 id + 画面尺寸），不记广告主文案；版式 id 换了也能靠画面尺寸认出来（命中 2 项以上且 ≥60% 算命中）
-
-          ### 内置的 5 种版式
-          1. 直播带货版式 — 容器 `#i5s` / `#ayh` + 播放器 `ttlive_player_render_view`
-          2. 竖屏素材版式 — 容器 `#dqs` + `608x1080` 小画面（竖屏素材嵌在横屏里）
-          3. 「广告」角标版式 — 屏幕右上角出现「广告」小角标
-          4. 落地页版式 — 页面里出现 WebView
-          5. 倒计时 / 广告位 — 读到 6s 倒计时或「立即下载 / 了解更多」类按钮
-
-          ### 顺带补上的前几版改动（9.0.1 – 9.4.1）
-          - 无障碍服务挂前台常驻通知，减少被系统冻结（9.1.0）
-          - 「关于」里的开源地址改成点一下复制、长按才打开浏览器（9.1.0）
-          - 「关于」卡片跟随 6 套主题换色（9.0.1）
-          - 新增新版横屏广告识别（9.2.0）
-          - 广告版式库列表界面，可备注、可删除（9.4.0 / 9.4.1）
-
-          ### 版本号规则
-          改判定或加功能中间位 +1，只修 bug 末位 +1；versionCode = 主×100 + 次×10 + 修订。
+          ### 同时带上 v9.6.0（悬浮窗位置与横屏）
+          - 展开跟随圆点：圆点在右卡片靠右、在左靠左，纵向对齐圆点，并自动夹在屏幕内
+          - 修复横屏展开显示不全：定期检测转屏，按真实横屏尺寸重摆卡片、圆点自动贴横屏侧边
+          - 拖动卡片时按当前屏幕尺寸限制边界
 
           ### 安装
-          1. 下载 `gugu-v9.5.0.apk`（Android 7.0+，targetSdk 34）
+          1. 下载 `gugu-v9.7.0.apk`（Android 7.0+，targetSdk 34）
           2. 打开 App → 开启无障碍服务（服务名「果果无广」）
           3. 安卓 13+ 侧载安装需在应用信息里打开「允许受限设置」
-          4. 想让它长期在后台生效：允许自启动、后台高耗电，并保留通知栏那条常驻通知
 
           ### 校验
-          MD5 `170f5c8f0208a0856d46511cc8fc901f`
+          MD5 `e8f4c25747c1b4e5a58659e5eddf1b82`
           NOTES
           sed -i 's/^          //' notes.md
       - name: Create release
         run: |
           set +e
-          if [ -s gugu-v9.5.0.apk ]; then
+          if [ -s gugu-v9.7.0.apk ]; then
             export GH_TOKEN="${{ secrets.GITHUB_TOKEN }}"
-            gh release delete v9.5.0 --yes --repo "$GITHUB_REPOSITORY" > del.log 2>&1
-            gh release create v9.5.0 gugu-v9.5.0.apk --repo "$GITHUB_REPOSITORY" --title "果果无广 v9.5.0" --notes-file notes.md > rel.log 2>&1
+            gh release delete v9.7.0 --yes --repo "$GITHUB_REPOSITORY" > del.log 2>&1
+            gh release create v9.7.0 gugu-v9.7.0.apk --repo "$GITHUB_REPOSITORY" --title "果果无广 v9.7.0" --notes-file notes.md > rel.log 2>&1
             echo "release_exit=$?" >> .ci-status.txt
             tail -20 rel.log >> .ci-status.txt
           else
@@ -107,7 +89,7 @@ jobs:
         run: |
           git config user.name "gugu-bot"
           git config user.email "bot@users.noreply.github.com"
-          rm -f gugu-v9.5.0.apk rel.log del.log
+          rm -f gugu-v9.7.0.apk rel.log del.log
           git add -A
-          git commit -m "发布 v9.5.0 源码与安装包 [skip ci]" || echo nothing
+          git commit -m "发布 v9.7.0 源码与安装包 [skip ci]" || echo nothing
           git push || echo push_failed
